@@ -3,10 +3,10 @@
 <link rel="manifest" href="manifest.json"><link rel="icon" href="img/icon-192.png"><link rel="apple-touch-icon" href="img/icon-180.png"><meta name="apple-mobile-web-app-title" content="お年たまご"><link rel="preload" as="image" href="img/room_day.webp"><link rel="preload" as="image" href="img/egg.webp"><title>お年たまご</title>
 <meta name="claude:search" content="お正月柄のたまごをあたためて、ひなを育てる日本語の育成ゲームの試作版。たまごみくじ、なでる、おやつ、おでかけと4つのミニゲームがあり、おやつの種類で性格が変わる。和室の中に手描き風のひなとたまごがいる、スマホ向けのたまごっち風アプリ。">
 <meta property="og:type" content="website"><meta property="og:title" content="お年たまご"><meta property="og:description" content="お正月のたまごをあたためて、ひなを育てるゲーム"><meta property="og:url" content="https://yagikai2112.github.io/otoshitamago/"><meta property="og:image" content="https://yagikai2112.github.io/otoshitamago/img/icon-512.png">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@700&display=swap" media="print" onload="this.media='all'">
 <style>
-*{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input{-webkit-user-select:text;user-select:text}
+*{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{-webkit-user-select:text;user-select:text}
 :root{color-scheme:light;--ink:#5a3b22;--red:#d8412f;--cream:#fff8e7;--gold:#f4c84a}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
 body{margin:0;background:#efd9ae;color:var(--ink);font:700 16px/1.5 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden}
@@ -31,9 +31,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 #set,#zk{background:var(--cream);border-radius:16px;padding:0 13px;font-size:13px;box-shadow:0 3px 0 #d9b777}
 </style>
 <div id="room" aria-hidden="true"></div><div id="night" aria-hidden="true"><svg viewBox="0 0 1449 2576" preserveAspectRatio="xMidYMin slice"><defs><radialGradient id="lg"><stop offset="0" stop-color="#ffd27a" stop-opacity=".75"/><stop offset=".35" stop-color="#ffb955" stop-opacity=".3"/><stop offset="1" stop-color="#ffb955" stop-opacity="0"/></radialGradient></defs><circle id="lamp" cx="822" cy="1055" r="430" fill="url(#lg)"/></svg></div>
-<div id="top"><div class="tag"><div class="pop" id="name"></div><small id="sub"></small></div><div style="display:grid;gap:6px;justify-items:end"><button id="set">音 あり</button><button id="zk">ずかん</button></div></div>
+<div id="top"><div style="display:grid;gap:9px;justify-items:start"><div class="tag"><div class="pop" id="name"></div><small id="sub"></small></div><button id="ben">べんり<em id="benn" hidden></em></button></div><div style="display:grid;gap:6px;justify-items:end"><button id="set">音 あり</button><button id="zk">ずかん</button></div></div>
 <style>
-#body{position:absolute;z-index:3;left:50%;bottom:calc(var(--p,200px) + 26px);width:min(62vw,300px,calc((100vh - var(--p,200px) - 158px)*.78));transition:bottom .35s;transform:translateX(-50%);touch-action:none;cursor:pointer}
+#body{position:absolute;z-index:3;left:50%;bottom:calc(var(--p,200px) + 26px);width:min(62vw,300px,calc((100vh - var(--p,200px) - 182px - env(safe-area-inset-top))*.78));transition:bottom .35s;transform:translateX(-50%);touch-action:none;cursor:pointer}
 #body::after{content:"";position:absolute;left:12%;right:12%;bottom:-9px;height:24px;border-radius:50%;background:#7a5a2a3d;z-index:-1}
 #pet{position:relative;transform-origin:50% 100%}
 #pet .lay{position:absolute;inset:0;width:100%}
@@ -48,7 +48,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 .shell{clip-path:polygon(8% 0,92% 0,92% 24%,86.8% 27.8%,79.9% 31.3%,72.5% 29%,67.7% 31.8%,60.8% 28.1%,52.1% 31.6%,44.7% 28.5%,43% 29%,39.9% 27.6%,30.6% 31.8%,26% 28.5%,18.7% 31.1%,13.7% 27.8%,8% 24%)}
 .fly{transition:transform .9s cubic-bezier(.2,.8,.5,1),opacity .9s}
 #face{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#bubble{position:absolute;z-index:7;left:50%;transform:translateX(-50%);top:76px;background:#fff;border-radius:20px;padding:8px 18px;max-width:86%;width:max-content;text-align:center;box-shadow:0 3px 0 #d9b777;transition:opacity .25s}
+#bubble{position:absolute;z-index:7;left:50%;transform:translateX(-50%);top:calc(124px + env(safe-area-inset-top));pointer-events:none;background:#fff;border-radius:20px;padding:8px 18px;max-width:86%;width:max-content;text-align:center;box-shadow:0 3px 0 #d9b777;transition:opacity .25s}
 @media(max-height:560px){#wish .ok{display:none}}#bubble::after{content:"";position:absolute;left:50%;bottom:-10px;border:7px solid #0000;border-top:9px solid #fff;margin-left:-7px}#bubble.off{opacity:0}
 .fx{position:absolute;z-index:8;pointer-events:none;animation:up 1.1s ease-out forwards}@keyframes up{to{transform:translate(var(--dx,0),-90px) rotate(var(--r,0));opacity:0}}
 #flash{position:absolute;inset:0;background:#fffbe9;z-index:9;opacity:0;pointer-events:none;transition:opacity .45s}
@@ -74,7 +74,33 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 #toast{position:absolute;z-index:30;left:50%;top:64px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:99px;padding:8px 20px;display:flex;align-items:center;gap:8px;white-space:nowrap;transition:opacity .3s;pointer-events:none}#toast.off{opacity:0}#toast svg{width:38px;height:38px;margin:-4px 0}
 </style>
 <div id="panel"><div id="wish"></div><div id="acts"></div></div>
+<style>
+.tabs{display:flex;gap:6px;align-items:center}.tabs i{flex:1}.tabs button{min-height:40px;padding:0 14px;border-radius:12px;font-size:15px;color:#7a5a35;background:#f3e3bd;white-space:nowrap}.tabs .on{background:var(--ink);color:#fff}.tabs em{font-style:normal;background:var(--red);color:#fff;border-radius:99px;font-size:13px;padding:1px 7px;margin-left:6px}.tabs .tl{background:var(--gold);color:var(--ink)}.tabs .pl{font-size:21px;min-width:46px;padding:0}
+.tb{display:grid;gap:6px;align-content:start;height:114px;overflow-y:auto;overscroll-behavior:contain}.tb .w{min-height:34px}.tb .w>.tx{margin:0;color:inherit;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tb .w>svg{width:26px;height:26px;flex:none;margin:2px -3px}.w.ok .tx{text-decoration:line-through}.tb .late{color:#a8301f}
+.wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.wd button{background:#fdebc3;border-radius:12px;font-size:15px}.wd .on{background:var(--ink);color:#fff}
+.his{display:flex;gap:6px;margin-bottom:7px}.his .lg{margin:0;flex:1;display:block;overflow-wrap:anywhere}.his>button:last-child{flex:none;width:74px;background:#f3ddb0;border-radius:14px;font-size:13px;line-height:1.3}
+.wr{display:grid;grid-template-columns:1fr 34px;gap:6px;background:#fdebc3;border-radius:16px;padding:9px;margin-bottom:8px}.wr .r3{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:left;font-size:13px}.wr .inp{padding:6px 8px;min-height:44px}.wr>button{font-size:20px;color:#a8301f}
+#ben{position:relative;background:var(--gold);border-radius:16px;padding:0 18px;font-size:15px;box-shadow:0 3px 0 #c99a2c}#ben em{position:absolute;right:-9px;top:-8px;background:var(--red);color:#fff;border-radius:99px;min-width:24px;line-height:24px;padding:0 6px;font-style:normal;font-size:13px}
+#top{top:calc(12px + env(safe-area-inset-top))}#panel{padding-bottom:calc(16px + env(safe-area-inset-bottom))}.sheet>div{padding-bottom:calc(18px + env(safe-area-inset-bottom))}#game header{padding-top:calc(6px + env(safe-area-inset-top))}
+.th{display:flex;align-items:center;gap:8px;margin-bottom:10px}.th h2{flex:1;margin:0;text-align:center;font-size:21px}.th button,.th i{width:68px;flex:none}.th button{background:#f3ddb0;border-radius:99px;font-size:14px}
+.inp{width:100%;border:2.5px solid #e2bd7a;border-radius:14px;background:#fff;padding:9px 12px;font-size:17px;min-height:48px;color:var(--ink);-webkit-appearance:none;appearance:none;text-align:left}.inp::placeholder{color:#a58e70}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1 1 auto;background:#fdebc3;border-radius:12px;padding:0 10px;font-size:14px;white-space:nowrap}.seg .on{background:var(--ink);color:#fff}
+.chs{display:flex;gap:7px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}.chs::-webkit-scrollbar{display:none}.chs button{flex:none;background:#fdebc3;border-radius:99px;padding:0 14px;font-size:14px}.chs .on{background:var(--ink);color:#fff}
+.lab{display:block;text-align:left;font-size:14px;margin:10px 2px 4px}
+.mm{display:flex;align-items:center;gap:4px;background:#fdebc3;border-radius:16px;margin-bottom:7px;text-align:left;line-height:1.3}.mm .ck{flex:1;display:flex;align-items:center;gap:10px;padding:8px 4px 8px 10px;text-align:left;min-height:56px}.mm svg{width:40px;height:40px;flex:none}.mm small{display:block;font-size:13px;color:#7a5a35}.mm .mo{width:48px;font-size:14px;flex:none;color:#7a5a35}.mm.ok{background:#f4ecd6}.mm.ok .tx{text-decoration:line-through;color:#8a7455}.tx{overflow-wrap:anywhere}
+.hd{text-align:left;font-size:15px;margin:14px 2px 6px}
+.bal{background:#fff;border:3px solid #e2bd7a;border-radius:18px;padding:10px;margin-bottom:12px}.bal b{display:block;font:400 clamp(26px,10vw,38px)/1.2 "Mochiy Pop One",sans-serif}.bal small{font-size:13px;color:#7a5a35}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.big{background:var(--red);color:#fff;border-radius:16px;min-height:56px;box-shadow:0 4px 0 #a52a1c}.big.y{background:var(--gold);color:var(--ink);box-shadow:0 4px 0 #c99a2c}.wide{grid-column:1/-1}
+.amt{display:flex;align-items:center;gap:8px;margin-bottom:10px}.amt .inp{text-align:right;font-size:26px;font-weight:700}
+.cash{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:8px}.cash button{border-radius:10px;font-size:15px;min-height:50px;position:relative;border:2px solid #0002}.cash .bi{background:#dfe8c8}.cash .co{border-radius:99px;background:#e6e1d8}.cash .go{background:#f3d784}.cash .cu{background:#e2b088}.cash em{position:absolute;right:-3px;top:-8px;background:var(--red);color:#fff;border-radius:99px;font-style:normal;font-size:12px;min-width:21px;line-height:21px;padding:0 5px}
+.lg{display:flex;align-items:center;gap:8px;width:100%;background:#fdebc3;border-radius:14px;padding:7px 12px;margin-bottom:6px;text-align:left;line-height:1.3;font-size:15px}.lg small{display:block;font-size:13px;color:#7a5a35}.lg b{margin-left:auto;white-space:nowrap}.lg .p{color:#a8301f}.lg .q{color:#2d5f96}
+.disp{background:#fff;border:3px solid #e2bd7a;border-radius:16px;padding:8px 12px;text-align:right;margin-bottom:9px}.disp{position:sticky;top:-6px;z-index:2}.keys.lo button,.keys.fn button{min-height:44px}.disp div{min-height:26px;font-size:17px;overflow-wrap:anywhere;color:#7a5a35}.disp b{display:block;min-height:42px;font-size:30px;line-height:1.4;overflow-wrap:anywhere}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.keys button{background:#fff;border-radius:14px;min-height:50px;font-size:21px;box-shadow:0 2px 0 #dcc08d;touch-action:manipulation}.keys .o{background:#f7cf63}.keys .f{background:#f3ddb0;font-size:16px;min-height:44px}.keys .e{background:var(--red);color:#fff;box-shadow:0 2px 0 #a52a1c}.keys.fn{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:8px}
+.res{background:#fff;border-radius:16px;padding:10px 14px;margin-top:14px;text-align:left}.res div{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:3px 0}.res div b{text-align:right;overflow-wrap:anywhere}.res .x b{font:400 25px/1.3 "Mochiy Pop One",sans-serif;color:#c0341f}.res p{margin:6px 0;text-align:center}
+.nt{font-size:13px;color:#7a5a35;margin:8px 2px}
+.stp>div{word-break:auto-phrase;text-wrap:pretty}.stp{display:flex;gap:12px;align-items:center;text-align:left;background:#fdebc3;border-radius:16px;padding:10px 12px;margin-bottom:8px;line-height:1.4}.stp>b{width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;flex:none}.stp svg{width:26px;height:26px;vertical-align:-7px}
+</style>
 <div class="sheet" id="sheet" hidden><div id="sh" role="dialog" aria-modal="true"></div></div>
 <div id="game" hidden><header><button id="back">もどる</button><span id="gn" class="pop"></span><span id="gs"></span></header><div id="gl"></div></div>
 <div id="toast" class="off" role="status"></div>
-</div><script src="data.js"></script><script src="app.js"></script></body></html>
+</div><script src="data.js"></script><script src="app.js"></script><script src="calc.js"></script><script src="tools.js"></script></body></html>
