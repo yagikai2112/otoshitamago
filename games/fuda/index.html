@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>お札折り職人</title>
+<meta name="claude:search" content="お札を指で引っぱって折り、変な形のぽち袋に入る形にする日本語の折り紙パズルの試作版。32問のステージと、次々出るおまかせ問題があり、少ない回数やぴったりの形で星がもらえる。からし色の背景のスマホ向けパズル。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@700&display=swap" media="print" onload="this.media='all'">
+<style>
+*{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input{-webkit-user-select:text;user-select:text}
+:root{color-scheme:light dark;--bg:light-dark(#e2a93b,#5c3f10);--deep:light-dark(#3f2a0c,#2a1b06);--ink:light-dark(#38240a,#ffefcf);--red:#d3392b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:700 16px/1.4 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow:hidden}
+#app{height:100%;max-width:520px;margin:auto;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+h1,.num{font-family:"Dela Gothic One","Zen Maru Gothic",sans-serif;font-weight:400;margin:0;line-height:1.05}h1{font-size:clamp(20px,6vw,28px);white-space:nowrap}
+header{display:flex;justify-content:space-between;align-items:center}
+button{font:inherit;color:#fff3da;border:0;min-height:44px;cursor:pointer;border-radius:12px;background:var(--deep)}button:disabled{opacity:.4}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#list{padding:0 16px;white-space:nowrap}
+#stage{position:relative;flex:1;min-height:280px}canvas#cv{position:absolute;inset:0;width:100%;height:100%;border-radius:18px;touch-action:none}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:14px}nav .on{background:#fff3da;color:#3f2a0c}
+#put{background:var(--red);font-size:19px;min-height:52px}
+.sheet{position:absolute;inset:0;border-radius:18px;background:#fff6e3f7;color:#38240a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:14px;overflow:auto}.sheet[hidden]{display:none}
+#win{inset:auto 0 0 0;padding:16px 14px 18px;border-radius:22px 22px 18px 18px}#win h2{font-size:27px;color:var(--red)}#stars{font-size:15px;display:grid;gap:3px;text-align:left}#stars b{color:#e0a010;font-size:20px;margin-right:6px}#stars .off{opacity:.4}#stars .off b{color:#998}
+.row{display:flex;gap:8px;justify-content:center}.row button{padding:0 22px}.row .main{background:var(--red)}
+#menu{justify-content:flex-start}#menu h2{font-size:22px}#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;width:100%}#grid button{background:#f0d9a6;color:#38240a;min-height:54px;line-height:1.15;font-size:17px;padding:2px}#grid button small{display:block;color:#c98a00;font-size:12px;letter-spacing:-1px;height:15px}#grid .now{box-shadow:inset 0 0 0 3px var(--red)}
+#free{background:var(--red);width:100%}
+</style></head><body><div id="app">
+<header><h1>お札折り職人</h1><button id="list">★<span id="total">0</span>　問題をえらぶ</button></header>
+<div id="stage"><canvas id="cv" role="img" aria-label="お札を引っぱって折る作業台"></canvas>
+<div class="sheet" id="win" hidden><h2 class="num" id="wt"></h2><div id="stars"></div><div class="row"><button id="retry">もう一回</button><button class="main" id="next">次のふくろへ</button></div></div>
+<div class="sheet" id="menu" hidden><h2 class="num">問題をえらぶ</h2><button id="free">おまかせ（次々ちがう問題）</button><div id="grid"></div><button id="close" style="padding:0 26px">とじる</button></div></div>
+<nav><button id="undo">もどす</button><button id="over">重ねる</button><button id="hint">ヒント</button><button id="snd">音 あり</button></nav>
+<button id="put">ふくろに入れる</button></div>
+<script src="core.js"></script><script src="levels.js"></script>
+<script>{
+const post=(k,n)=>{if(n>0&&parent!==window)parent.postMessage({tamago:1,k,n},'*')}; // 育成画面へおやつを送る
+const $=i=>document.getElementById(i),cv=$('cv'),c=cv.getContext('2d'),KEY='fuda-v1',VW=430,U=50;
+let lv=0,free=null,goal,par,sol,hist,best={},sound=true,ac,T=0,last=0,VH=560,drag=null,pv=null,ov=false,hand=null,cam={x:3,y:1.5},shake=0,msg=null,win=null,chick=0,tried=0;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({best,lv,sound}))}catch{}};
+window.claude?.hot?.snapshot?.(()=>({best,lv,sound}));
+function tone(f,at=0,d=.12,v=.09,type='triangle',to){if(!sound)return;try{ac??=new AudioContext;if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,n);if(to)o.frequency.exponentialRampToValueAtTime(to,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+d)}catch{}}
+function rustle(){if(!sound)return;try{ac??=new AudioContext;const n=ac.sampleRate*.12,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2*.25;const s=ac.createBufferSource(),f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=1800;s.buffer=b;s.connect(f).connect(ac.destination);s.start()}catch{}}
+
+// ---- 折り紙：重なった紙片（多角形）として持つ ----
+const now=()=>hist.at(-1),parse=s=>s.split(' ').map(q=>q.split(',').map(Number));
+const base=()=>({set:sheet(),ps:[{p:[[0,0],[BW,0],[BW,BH],[0,BH]],m:[1,0,0,1,0,0],f:1}]});
+function cut(p,d,k,sg){const o=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],u=(val(d,...a)-k)*sg,v=(val(d,...b)-k)*sg;if(u>=-1e-9)o.push(a);if(u*v<-1e-12){const t=u/(u-v);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return area(o)>1e-6?o:null}
+const area=p=>Math.abs(p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-a[1]*b[0]},0))/2;
+// 折る前の紙片を、動かない側と動く側に分ける
+function split(ps,[d,k,sd]){const stay=[],move=[];for(const q of ps){const a=cut(q.p,d,k,-sd),b=cut(q.p,d,k,sd);if(a)stay.push({...q,p:a});if(b)move.push({...q,p:b})}return{stay,move}}
+function fold(st,ln){const set=foldSet(st.set,...ln);if(!set)return null;const {stay,move}=split(st.ps,ln),[d,k]=ln,o=refl(d,k,0,0),e=refl(d,k,1,0),g=refl(d,k,0,1),R=[e[0]-o[0],e[1]-o[1],g[0]-o[0],g[1]-o[1],o[0],o[1]];
+ const mul=m=>[R[0]*m[0]+R[2]*m[1],R[1]*m[0]+R[3]*m[1],R[0]*m[2]+R[2]*m[3],R[1]*m[2]+R[3]*m[3],R[0]*m[4]+R[2]*m[5]+R[4],R[1]*m[4]+R[3]*m[5]+R[5]];
+ return{set,ps:[...stay,...move.reverse().map(q=>({p:q.p.map(a=>refl(d,k,...a)),m:mul(q.m),f:!q.f}))],ln}}
+const box=s=>{let a=1e9,b=1e9,e=-1e9,f=-1e9;for(const k of s){const [x,y]=unK(k);a=Math.min(a,x);e=Math.max(e,x);b=Math.min(b,y);f=Math.max(f,y)}return[Math.floor(a/6),Math.floor(b/6),Math.floor(e/6)+1,Math.floor(f/6)+1]};
+// 袋の輪郭：となりの三角と共有しない辺
+function outline(s){const E=new Map;for(const k of s)for(const [a,b] of edges(k)){const q=[a,b].sort((u,v)=>u[0]-v[0]||u[1]-v[1]).join('|');E.has(q)?E.delete(q):E.set(q,[a,b])}return[...E.values()]}
+function edges(k){const [X,Y]=unK(k),x=Math.floor(X/6),y=Math.floor(Y/6),r=(X-x*6)+','+(Y-y*6),m=[x+.5,y+.5],[a,b]={'3,1':[[x,y],[x+1,y]],'5,3':[[x+1,y],[x+1,y+1]],'3,5':[[x+1,y+1],[x,y+1]],'1,3':[[x,y+1],[x,y]]}[r];return[[a,b],[b,m],[m,a]]}
+const path=(s,z=1)=>{c.beginPath();for(const k of s){const e=edges(k);c.moveTo(e[0][0][0]*z,e[0][0][1]*z);c.lineTo(e[0][1][0]*z,e[0][1][1]*z);c.lineTo(e[1][1][0]*z,e[1][1][1]*z);c.closePath()}};
+// いちばん重なる向きと位置に袋を置く
+function lay(s,t){const f=fit(s,t);let bestN=-1,o=null;const b=box(s);for(let i=0;i<8;i++){const q=posed(t,i);let w=0,h=0;for(const [x,y] of q.p){w=Math.max(w,Math.floor(x/6)+1);h=Math.max(h,Math.floor(y/6)+1)}
+  for(let x=b[0]-w+1;x<b[2];x++)for(let y=b[1]-h+1;y<b[3];y++){let n=0;for(const p of q.p)if(s.has(K(p[0]+x*6,p[1]+y*6)))n++;if(n>bestN){bestN=n;o={q,x,y}}}}
+ return{set:new Set(o.q.p.map(p=>K(p[0]+o.x*6,p[1]+o.y*6))),ok:!!f,exact:!!f?.exact}}
+
+// ---- 絵 ----
+const disc=(x,y,r,f,g=c)=>{g.fillStyle=f;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+const oval=(x,y,a,b,f,r=0,g=c)=>{g.fillStyle=f;g.beginPath();g.ellipse(x,y,a,b,r,0,7);g.fill()};
+const seg=(p,s,w,g=c)=>{g.strokeStyle=s;g.lineWidth=w;g.lineCap=g.lineJoin='round';g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.stroke()};
+const rr=(x,y,w,h,r,f)=>{c.fillStyle=f;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()};
+function text(m,x,y,z,f,o,g=c){g.font=`${z}px "Dela Gothic One","Zen Maru Gothic",sans-serif`;g.textAlign='center';g.textBaseline='middle';if(o){g.lineJoin='round';g.strokeStyle=o;g.lineWidth=z*.3;g.strokeText(m,x,y)}g.fillStyle=f;g.fillText(m,x,y)}
+let FRONT,BACK;
+function bills(){const A=100,mk=()=>{const e=document.createElement('canvas');e.width=BW*A;e.height=BH*A;return[e,e.getContext('2d')]};let [e,g]=mk();
+ g.fillStyle='#cfe6d2';g.fillRect(0,0,600,300);g.strokeStyle='#8fc09a';g.lineWidth=2;for(let i=0;i<16;i++){g.beginPath();for(let x=0;x<=600;x+=8)g.lineTo(x,20+i*18+Math.sin(x/38+i*.6)*9);g.stroke()}
+ g.strokeStyle='#3c7a55';g.lineWidth=7;g.strokeRect(12,12,576,276);g.lineWidth=2;g.strokeRect(22,22,556,256);
+ oval(438,150,92,108,'#eaf6e6',0,g);g.strokeStyle='#3c7a55';g.lineWidth=5;g.beginPath();g.ellipse(438,150,92,108,0,0,7);g.stroke();
+ disc(438,170,58,'#ffe07a',g);disc(417,158,6,'#3a2a10',g);disc(459,158,6,'#3a2a10',g);g.fillStyle='#ef8a22';g.beginPath();g.moveTo(427,170);g.lineTo(449,170);g.lineTo(438,184);g.fill();oval(404,176,9,6,'#ff9d8f',0,g);oval(472,176,9,6,'#ff9d8f',0,g);seg([[438,113],[430,96]],'#e8b93a',7,g);seg([[438,113],[448,95]],'#e8b93a',7,g);
+ text('千ぴよ',176,128,78,'#2f6747',null,g);text('ひよこ銀行券',176,206,30,'#2f6747',null,g);text('1000',70,48,30,'#2f6747',null,g);text('1000',526,256,26,'#2f6747',null,g);FRONT=e;
+ [e,g]=mk();g.fillStyle='#f6cf9a';g.fillRect(0,0,600,300);for(let x=0;x<=600;x+=50)for(let y=0;y<=300;y+=50){g.strokeStyle='#e0a45c';g.lineWidth=4;g.beginPath();g.arc(x,y,25,0,7);g.stroke();g.beginPath();g.arc(x,y,13,0,7);g.stroke()}g.strokeStyle='#b9702c';g.lineWidth=7;g.strokeRect(12,12,576,276);BACK=e}
+// 紙片を描く。sx は折り目をはさんだ起き上がり具合
+function piece(q,ln,sq){c.save();if(ln){const [d,k]=ln,a=refl(d,k,0,0),n=1-sq;const e=refl(d,k,1,0),g=refl(d,k,0,1);const t=n/2;c.transform(1-t+t*(e[0]-a[0]),t*(e[1]-a[1]),t*(g[0]-a[0]),1-t+t*(g[1]-a[1]),t*a[0],t*a[1])}
+ c.beginPath();q.p.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath();c.save();c.clip();c.transform(...q.m);c.drawImage(q.f?FRONT:BACK,0,0,BW,BH);c.restore();
+ if(ln){c.fillStyle=`rgba(40,20,0,${.28*(1-Math.abs(sq))})`;c.fill()}c.strokeStyle='#5a3a1a';c.lineWidth=.035;c.lineJoin='round';c.stroke();c.restore()}
+const COL=[['#d3392b','#fff','#ffd45e'],['#2f7f8c','#fff','#ffd45e'],['#7b4aa0','#ffe9f2','#ffd45e'],['#2d8a55','#fff','#ffe27a'],['#d9622b','#fff6d8','#fff'],['#35589c','#fff','#ff9db0']];
+function pouch(z,al=1){const C=COL[(free?free.i:lv)%6];c.save();c.globalAlpha=al;path(goal,z);c.fillStyle=C[0];c.strokeStyle=C[0];c.lineWidth=1;c.fill();c.stroke();c.save();c.clip();c.globalAlpha=al*.35;const b=box(goal);for(let i=b[0]*2;i<=b[2]*2;i++)for(let j=b[1]*2;j<=b[3]*2;j++)if((i+j)%2===0){const x=i*z/2,y=j*z/2;for(let k=0;k<5;k++)disc(x+Math.cos(k*1.257-1.57)*z*.09,y+Math.sin(k*1.257-1.57)*z*.09,z*.065,C[1])}c.restore();c.strokeStyle=C[2];c.lineWidth=3;c.lineCap='round';for(const [a,e] of edge){c.beginPath();c.moveTo(a[0]*z,a[1]*z);c.lineTo(e[0]*z,e[1]*z);c.stroke()}c.restore()}
+let edge=[],laid=null;
+function crafts(x,y){const j=chick>0?Math.abs(Math.sin(T*12))*12:Math.sin(T*3)*1.5;y-=j;oval(x,y+30+j,27,6,'#0002');disc(x,y,28,'#ffdf55');oval(x-10,y-12,9,6,'#fff0a6',-.3);rr(x-28,y-19,56,9,3,'#fff');disc(x,y-15,4,'#d3392b');[[24,-16,36,-24],[24,-14,38,-12]].forEach(a=>seg([[x+a[0],y+a[1]],[x+a[2],y+a[3]]],'#fff',4));const s=shake>0;[-9,9].forEach(k=>s?seg([[x+k-3,y-3],[x+k+3,y+1]],'#33221a',2.4):disc(x+k,y-1,3,'#33221a'));c.fillStyle='#ef8a22';c.beginPath();c.moveTo(x-6,y+6);c.lineTo(x+6,y+6);c.lineTo(x,y+(s?10:13));c.fill()}
+const world=(x,y)=>[(x-VW/2)/U+cam.x,(y-CY())/U+cam.y],CY=()=>VH*.69;
+function draw(){
+ const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio||1,2.5);if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+ VH=VW*h/w;const z=cv.width/VW;c.setTransform(z,0,0,z,0,0);const top=VH*.38;
+ c.fillStyle='#f4dfae';c.fillRect(0,0,VW,VH);c.fillStyle='#fbeecb';c.fillRect(0,0,VW,top);
+ for(let i=0;i<7;i++){c.fillStyle=i%2?'#e9cd92':'#edd39b';c.fillRect(0,top+i*(VH-top)/7,VW,(VH-top)/7+1)}c.fillStyle='#b9803a';c.fillRect(0,top-3,VW,6);
+ // 折った回数
+ const used=hist.length-1,lim=par+2;text(free?'おまかせ':`${lv+1}. ${STAGES[lv][0]}`,VW/2,22,18,'#5a3a10');for(let i=0;i<lim;i++){const x=22+i*21,y=top-24;c.strokeStyle='#5a3a10';c.lineWidth=2;c.beginPath();c.roundRect(x-8,y-8,16,16,4);if(i<used){c.fillStyle=i<par?'#e0a010':'#c9742b';c.fill()}else if(i<par){c.fillStyle='#ffe9a8';c.fill()}c.stroke()}text(`あと${lim-used}回`,22+lim*21+24,top-23,14,'#5a3a10');
+ // 袋
+ const b=box(goal),gz=Math.min(34,250/(b[2]-b[0]),(top-78)/(b[3]-b[1])),gx=VW/2-(b[0]+b[2])/2*gz,gy=38+(top-78)/2-(b[1]+b[3])/2*gz;c.save();c.translate(gx+4,gy+5);path(goal,gz);c.fillStyle='#0002';c.fill();c.restore();c.save();c.translate(gx,gy);pouch(gz);c.restore();
+ crafts(VW-46,top-38);
+ // 紙
+ const st=now(),sh=shake>0?Math.sin(T*60)*7*shake:0;c.save();if(!win){c.beginPath();c.rect(0,top+3,VW,VH);c.clip()}c.translate(VW/2+sh,CY());
+ let wz=U,wa=1;if(win){const p=Math.min(1,win.t/.55),e=p*p*(3-2*p);c.translate(0,(38+(top-78)/2-CY())*e);wz=U+(gz-U)*e;wa=1-Math.max(0,(p-.75)*4)}
+ c.globalAlpha=wa;c.scale(wz,wz);c.translate(-cam.x,-cam.y);
+ if(!win)for(let x=Math.floor(cam.x-5);x<cam.x+5;x++)for(let y=Math.floor(cam.y-4);y<cam.y+4;y++)disc(x,y,.045,'#a8752f66');
+ if(pv){const k=1-2*Math.min(1,pv.a),{stay,move}=pv.sp,bk=pv.st.ps.slice(stay.length);
+  c.save();c.shadowColor='#0004';c.shadowBlur=8;c.shadowOffsetY=3;stay.forEach(q=>piece(q));c.restore();if(k>0)move.forEach(q=>piece(q,pv.ln,k));else bk.forEach(q=>piece({...q,p:q.p},pv.ln,-k));
+  const [dd,kk]=pv.ln,L=9,m=cam,P=dd===0?[[kk,m.y-L],[kk,m.y+L]]:dd===1?[[m.x-L,kk],[m.x+L,kk]]:dd===2?[[m.x-L,kk-m.x+L],[m.x+L,kk-m.x-L]]:[[m.x-L,m.x-L-kk],[m.x+L,m.x+L-kk]];if(!pv.done){c.setLineDash([.16,.14]);seg(P,'#d3392b',.07);c.setLineDash([])}}
+ else{c.save();st.ps.forEach(q=>piece(q));c.restore()}
+ if(ov&&!win&&laid&&!pv){c.setLineDash([.2,.12]);path(laid.set);c.fillStyle=laid.ok?'#2d8a5544':'#d3392b22';c.fill();for(const e of laid.e)seg(e,laid.ok?'#1f7a45':'#d3392b',.09);c.setLineDash([])}
+ c.restore();c.globalAlpha=1;
+ // お手本の指
+ if(hand&&!drag&&!win){const p=T*.55%1,k=Math.min(1,Math.max(0,(p-.12)/.55)),e=k*k*(3-2*k),g=q=>[VW/2+(q[0]-cam.x)*U,CY()+(q[1]-cam.y)*U],a=g(hand.a),q=g(hand.b),x=a[0]+(q[0]-a[0])*e,y=a[1]+(q[1]-a[1])*e;c.globalAlpha=p>.85?(1-p)/.15:1;seg([a,[x,y]],'#d3392b99',6);disc(x,y,17,'#d3392b55');disc(x,y,11,'#fff');disc(x,y,7,'#d3392b');c.globalAlpha=1}
+ if(msg){c.globalAlpha=Math.min(1,(msg.d-msg.t)*4);text(msg.m,VW/2,top+30,18,'#fff','#8a2a18');c.globalAlpha=1}
+ if(win&&win.t>.5){const p=Math.min(1,(win.t-.5)/.25),s=2.2-1.2*p;c.save();c.translate(VW/2,38+(top-78)/2);c.rotate(-.16);c.scale(s,s);c.globalAlpha=p;text(win.exact?'ぴったり！':'入った！',0,0,44,'#fff','#d3392b');c.restore();c.globalAlpha=1}}
+
+// ---- 進行 ----
+const tell=(m,d=1.8)=>msg={m,d,t:0};
+function handFor(ln){const [d,k,sd]=ln;let a=null,m=-1;for(const q of now().set){const [x,y]=unK(q).map(v=>v/6),v=(val(d,x,y)-k)*sd;if(v>m+1e-6||Math.abs(v-m)<1e-6&&Math.abs(y-1.5)+Math.abs(x-3)*.1<a.w){m=v;a={x,y,w:Math.abs(y-1.5)+Math.abs(x-3)*.1}}}return{a:[a.x,a.y],b:refl(d,k,a.x,a.y)}}
+function refresh(){laid=lay(now().set,goal);laid.e=outline(laid.set);$('undo').disabled=hist.length<2;$('over').className=ov?'on':'';$('snd').textContent=sound?'音 あり':'音 なし';$('total').textContent=Object.values(best).reduce((a,b)=>a+b,0)}
+function load(i,f){free=f||null;if(!f)lv=i;sol=parse(f?f.p:STAGES[lv][1]);par=sol.length;goal=sol.reduce((s,q)=>foldSet(s,...q),sheet());edge=outline(goal);hist=[base()];pv=null;win=null;msg=null;tried=0;hand=!f&&lv===0&&!best[0]?handFor(sol[0]):null;ov=!f&&lv<4&&lv>0&&!best[lv];cam={x:3,y:1.5};$('win').hidden=$('menu').hidden=true;refresh();save();
+ if(!f)tell(['お札を引っぱって折ってみよう','袋より大きいと入らないよ','ななめにも折れるよ','「重ねる」で大きさをくらべよう'][lv]||'',3.2)}
+function commit(){const s=pv.st;hist.push(s);pv.done=true;hand=null;rustle();tone(300+hist.length*50,0,.06,.05);refresh();if(laid.ok)tell(laid.exact?'ぴったりの形になった！':'これなら入りそう！',1.6);else if(hist.length-1>=par+2)tell('もう折れない！「もどす」でやり直そう',2.4)}
+const at=e=>{const r=cv.getBoundingClientRect(),k=VW/r.width;return world((e.clientX-r.left)*k,(e.clientY-r.top)*k)};
+cv.addEventListener('pointerdown',e=>{e.preventDefault();if(win||drag)return;if(pv?.done)pv=null;const r=cv.getBoundingClientRect();if((e.clientY-r.top)*VW/r.width<VH*.38)return;if(hist.length-1>=par+2){tell('もう折れない！「もどす」でやり直そう',2);tone(200,0,.12);return}drag={id:e.pointerId,p:at(e)};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const q=at(e),p=drag.p,dx=q[0]-p[0],dy=q[1]-p[1];if(Math.hypot(dx,dy)<.45){pv=null;return}
+ const o=((Math.round(Math.atan2(dy,dx)/(Math.PI/4))%8)+8)%8,d=[0,2,1,3,0,2,1,3][o],mv=o===0||o===1||o===2||o===7?1:-1,mid=val(d,(p[0]+q[0])/2,(p[1]+q[1])/2);const [a,b]=range(now().set,d),k=Math.max(a,Math.min(b,Math.round(mid))),ln=[d,k,-mv],id=ln.join();
+ if(pv?.id===id)return;const st=fold(now(),ln);if(!st)return;pv={id,ln,st,sp:split(now().ps,ln),a:.12}});
+const up=e=>{if(!drag||e.pointerId!==drag.id)return;drag=null;if(pv&&!pv.done&&e.type==='pointerup')commit();else pv=null};
+for(const k of['pointerup','pointercancel'])cv.addEventListener(k,up);
+$('undo').onclick=()=>{if(win||hist.length<2)return;hist.pop();pv=null;tone(260,0,.08);refresh()};
+$('over').onclick=()=>{ov=!ov;refresh()};
+$('snd').onclick=()=>{sound=!sound;refresh();save();tone(520)};
+$('hint').onclick=()=>{if(win)return;const n=hist.length-1,same=n<sol.length&&hist.slice(1).every((h,i)=>h.ln.join()===sol[i].join());pv=null;if(!same){hist=[base()];refresh();tell('最初にもどして、1手目を見せるね',2.2)}else tell('この向きに折ってみて',2);cam={x:3,y:1.5};hand=handFor(sol[hist.length-1])};
+$('put').onclick=()=>{if(win||drag)return;const s=now(),f=fit(s.set,goal);if(!f){tried++;shake=1;tone(190,0,.2,.1,'sawtooth',110);tell(hist.length<2?'まだ折っていないよ！':tried>2?'「重ねる」で、はみ出す所が見えるよ':'はみ出して入らない！');return}
+ pv=null;const n=hist.length-1,st=1+(n<=par)+f.exact;win={t:0,exact:f.exact};chick=1.6;post('youkan',free?st:Math.max(0,st-(best[lv]||0)));if(!free)best[lv]=Math.max(best[lv]||0,st);save();refresh();[523,659,784,1047].forEach((q,i)=>tone(q,.45+i*.08,.22));
+ $('wt').textContent=st===3?'名人のわざ！':st===2?'いい仕事！':'おみごと！';$('stars').innerHTML=[['ふくろに入った',1],[`いちばん少ない${par}回で折れた`,n<=par],['すき間なく ぴったり',f.exact]].map(([a,b])=>`<div class="${b?'':'off'}"><b>★</b>${a}</div>`).join('');$('next').textContent=!free&&lv===STAGES.length-1?'おまかせへ':'次のふくろへ';setTimeout(()=>{if(win)$('win').hidden=false},1050)};
+$('retry').onclick=()=>free?load(lv,free):load(lv);
+const random=()=>{const i=Math.floor(Math.random()*BANK.length);load(lv,{i,p:BANK[i]})};
+$('next').onclick=()=>free||lv===STAGES.length-1?random():load(lv+1);
+$('free').onclick=random;$('close').onclick=()=>$('menu').hidden=true;
+$('list').onclick=()=>{$('grid').replaceChildren(...STAGES.map((s,i)=>{const b=document.createElement('button');b.innerHTML=`${i+1}<small>${'★'.repeat(best[i]||0)}</small>`;b.setAttribute('aria-label',`${i+1} ${s[0]} 星${best[i]||0}`);if(i===lv&&!free)b.className='now';b.onclick=()=>load(i);return b}));$('menu').hidden=false};
+function frame(n){const dt=Math.min(.05,(n-last)/1000||0);last=n;T+=dt;shake=Math.max(0,shake-dt*2.4);chick-=dt;if(pv){pv.a=Math.min(1,pv.a+dt*6);if(pv.done&&pv.a>=1)pv=null}if(msg&&(msg.t+=dt)>msg.d)msg=null;if(win)win.t+=dt;
+ if(!drag){const b=box(now().set),q=1-Math.exp(-dt*7);cam.x+=((b[0]+b[2])/2-cam.x)*q;cam.y+=((b[1]+b[3])/2-cam.y)*q}draw();requestAnimationFrame(frame)}
+function start(d){if(hist)return;let o=d&&'best'in d?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}best=o?.best??{};sound=o?.sound??true;bills();load(Math.min(o?.lv??0,STAGES.length-1));document.fonts?.ready.then(bills);requestAnimationFrame(frame)}
+start({});if(parent!==window)parent.postMessage({tamago:1,ready:1},'*'); // 保存した記録からすぐ始める
+}</script></body></html>

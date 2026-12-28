@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>両替パズル</title>
+<meta name="claude:search" content="硬貨のピースを6×6の木の枡に置いて遊ぶ日本語のパズルゲーム。★の硬貨の場所に両替後のお金が出る。点数がたまると、同じお金をまとめて消す「ぼきん」が使える。同じお金を必要な枚数つなげると1つ上のお金に両替され、連鎖で得点が伸びる。朱色の背景に木の盤と硬貨が並ぶ、スマホ向けのブロック配置・マージ系パズルの試作版。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700&display=swap" media="print" onload="this.media='all'">
+<style>
+*{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input{-webkit-user-select:text;user-select:text}
+:root{color-scheme:light dark;--bg:light-dark(#c9341f,#6d1710);--deep:light-dark(#a62614,#4e0f0a);--ink:#fff6e6;--wood:light-dark(#e9c48b,#c79a5e);--wood2:light-dark(#c9975a,#8f6535);--cell:light-dark(#b98246,#6f4a24);--gold:#ffd45e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:700 16px/1.45 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overflow-x:clip}
+#app{--w:min(calc(100vw - 32px),48vh,460px);min-height:100%;max-width:492px;margin:auto;padding:10px 16px 14px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px}
+h1,.num{font-family:"Dela Gothic One","Zen Maru Gothic",sans-serif;font-weight:400;margin:0;line-height:1.05}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><div id="app">
+<style>
+header{width:100%;display:flex;justify-content:space-between;align-items:flex-end}
+h1{font-size:clamp(25px,7.4vw,34px)}
+.pt{text-align:right;font-size:13px;line-height:1.3}.pt .num{font-size:26px;color:var(--gold)}
+#rail{width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--deep);border-radius:12px;padding:6px 4px 4px;text-align:center;font-size:13px;line-height:1.2}
+#rail svg{width:min(30px,90%);display:block;margin:auto}
+#rail div{border-radius:8px;padding:2px 0}#rail .on{background:var(--gold);color:#5a1208}
+</style>
+<header><h1>両替パズル</h1><div class="pt"><div class="num" id="score">0</div>最高 <span id="hi">0</span></div></header>
+<div id="rail" aria-label="両替に必要な枚数"></div>
+<style>
+#box{position:relative;width:var(--w);aspect-ratio:1;padding:3.4%;border-radius:14px;background:repeating-linear-gradient(92deg,#0000 0 9px,#8a551f1c 9px 11px),var(--wood);box-shadow:inset 0 0 0 2px var(--wood2),0 7px 0 var(--wood2),0 14px 0 #0003}
+#grid{width:100%;height:100%;display:grid;grid-template:repeat(6,minmax(0,1fr))/repeat(6,minmax(0,1fr));gap:1.6%}
+.c{position:relative;border-radius:9px;background:var(--cell);box-shadow:inset 0 3px 0 #0003}
+.c svg,.p svg{position:absolute;inset:5%;width:90%;height:90%;display:block}
+.c.ok{background:#fff3c9}.c.gone svg{opacity:.25}.c.up{box-shadow:0 0 0 4px var(--gold);z-index:1}
+.c.buy{cursor:pointer;box-shadow:0 0 0 3px #fff}
+.c.go{z-index:3}.c.go svg{transform:translate(var(--x),var(--y)) scale(.8);transition:transform .2s ease-in}.c.give{z-index:12}.c.give svg{transform:translate(var(--x),var(--y)) scale(.35);transition:transform .45s cubic-bezier(.5,-.3,.8,.6)}
+.c.pop svg{animation:pop .32s}@keyframes pop{0%{transform:scale(.4)}55%{transform:scale(1.28)}}
+.pre{position:absolute;z-index:10;pointer-events:none;animation:pre .7s infinite alternate}.pre.dead{animation:none;opacity:.45}.pre svg{width:100%;display:block}.chip{position:absolute;z-index:11;pointer-events:none;transform:translateX(-50%);background:#fff;color:#8c1408;border-radius:99px;padding:1px 9px;font-size:14px;white-space:nowrap;box-shadow:0 2px 0 #0004}@keyframes pre{from{opacity:.65;transform:scale(.94)}to{opacity:1;transform:scale(1.08)}}
+.fly{position:absolute;z-index:5;pointer-events:none;white-space:nowrap;font-size:26px;color:#fff;-webkit-text-stroke:6px #8c1408;paint-order:stroke fill;transform:translate(-50%,-50%);animation:fly 1s forwards}
+@keyframes fly{70%{opacity:1}to{opacity:0;margin-top:-44px}}
+#over{position:absolute;inset:0;z-index:6;border-radius:14px;background:#8c1408f2;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;padding:16px}
+#over[hidden]{display:none}#over .num{font-size:34px;color:var(--gold)}
+#over button{background:var(--gold);color:#5a1208;border-radius:99px;padding:8px 28px;margin-top:6px}
+#msg{min-height:1.5em;text-align:center;margin-top:8px}
+</style>
+<div id="box"><div id="grid"></div><div id="over" hidden><div>もう置けない！ 今回の点数</div><div class="num" id="end"></div><div id="big"></div><div id="gave"></div><button id="again">もう一回</button></div></div>
+<div id="msg" role="status">左のピースを軽く押すと、★が下に移るよ</div>
+<style>
+#tray{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#tray button{position:relative;height:clamp(88px,13.5vh,128px);background:var(--deep);border-radius:14px;touch-action:none;display:grid;place-items:center;padding:0}
+#tray .no{opacity:.4}
+.p{position:relative;--s:34px;pointer-events:none}.p i{position:absolute;font-style:normal;width:var(--s);height:var(--s)}
+#ghost{position:fixed;left:0;top:0;z-index:9;pointer-events:none;filter:drop-shadow(0 6px 0 #0004)}
+#ghost .gone{opacity:.2}
+.p .st{position:absolute;inset:auto;width:52%;height:52%;right:-7%;top:-9%}
+#tray .held .p{opacity:0}
+nav{width:100%;display:flex;gap:8px}nav button{flex:1;line-height:1.25;background:var(--deep);border-radius:12px;padding:4px 6px;font-size:14px}
+#buy{flex:1.9;background:linear-gradient(90deg,#e0a21c var(--g,0%),var(--deep) 0)}#buy small{display:block;font-size:13px}
+nav #buy.on{background:#fff;color:#8c1408}nav button:disabled{cursor:default}
+</style>
+<div id="tray"></div>
+<nav><button id="buy">ぼきん <span id="nb">0</span>回<small id="nx">あと250点で1回</small></button><button id="snd">音 あり</button><button id="new">最初から</button></nav>
+<div id="ghost" hidden></div>
+</div>
+<script src="core.js"></script>
+<script>{
+const post=(k,n)=>{if(n>0&&parent!==window)parent.postMessage({tamago:1,k,n},'*')}; // 育成画面へおやつを送る
+const pay=()=>{const n=S.best>=5?3:S.best>=4?2:S.moves>=5?1:0,p=S.paid||0;if(n>p){post('mame',n-p);S.paid=n}};
+const $=i=>document.getElementById(i),wait=t=>new Promise(r=>setTimeout(r,t));
+const NAME=VAL.map(v=>v<1e4?v+'円':'1万円');
+// お金の絵：[ふち, 面, 文字]
+const LOOK=[['#aab4ba','#f1f4f5','#48545c'],['#b48a1c','#efc94c','#fff'],['#7c3f17','#c97a42','#fff3e2'],['#71869a','#b9cbdb','#fff'],['#737a86','#d4d8df','#2b3a5c'],['#a8801f','#f3d98c','#5b3c05'],['#2f6796','#a9d0ea','#123d61'],['#6d4a94','#d3bdea','#402063'],['#81561f','#eacb93','#532f07']];
+function coin(l){const [e,f,t]=LOOK[l],v=l===8?'1万':VAL[l],F='font-family="Dela Gothic One,sans-serif" text-anchor="middle"';
+ if(l>5)return `<svg viewBox="0 0 60 60" role="img" aria-label="${NAME[l]}"><rect x="1" y="13" width="58" height="36" rx="4" fill="${e}"/><rect x="1" y="11" width="58" height="35" rx="4" fill="${f}"/><rect x="5" y="15" width="50" height="27" rx="2" fill="none" stroke="${e}" stroke-width="1.5"/><text x="30" y="35" font-size="${l===8?18:17}" fill="${t}" ${F}>${v}</text></svg>`;
+ const hole=l===1||l===3;
+ return `<svg viewBox="0 0 60 60" role="img" aria-label="${NAME[l]}"><circle cx="30" cy="32" r="27" fill="${e}"/><circle cx="30" cy="29" r="27" fill="${f}"/><path d="M9 29a21 21 0 0 1 21-21" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>${l===4||l===5?`<circle cx="30" cy="29" r="23.5" fill="none" stroke="${e}" stroke-width="2.5" stroke-dasharray="${l===4?'3 3':'none'}"/>`:''}${hole?`<circle cx="30" cy="29" r="16.5" fill="${l===1?'#7a5607':'#3d5063'}"/>`:''}<text x="30" y="${l===0?39:l===5||l===4?36:37}" font-size="${[27,23,25,19,18,18][l]}" fill="${t}" ${F}>${v}</text></svg>`}
+
+let S,view,busy=false,buying=false,drag=null,hi=0,ac=null,sound=true;
+const KEY='ryogae-v3',GOAL=6,TITLE={4:'プチお年玉',5:'お年玉完成',6:'大お年玉',7:'特大お年玉',8:'伝説のお年玉'};
+const fresh=()=>{const g=Array(N*N).fill(-1);[8,13,19].forEach(i=>g[i]=0);g[21]=1;return{g,hand:[[[0,0,0],[1,0,0]],[[0,0,1],[0,1,1]],[[0,0,0],[0,1,0],[1,0,1]]],v:3,best:0,score:0,buy:0,next:250,gave:0,over:false,moves:0}};
+function save(){try{localStorage.setItem(KEY,JSON.stringify({S,hi,sound}))}catch{}}
+window.claude?.hot?.snapshot?.(()=>({S,hi,sound}));
+
+// 5,000円と1万円は、1,000円ができるまで隠しておく
+function rail(){const m=S.best>=GOAL?9:7;if($('rail').children.length!==m)$('rail').innerHTML=VAL.slice(0,m).map((v,l)=>`<div>${coin(l)}${l<m-1?NEED[l]+'枚':'<span style="font-size:'+(m===9?10:13)+'px">ゴール</span>'}</div>`).join('')}
+$('grid').innerHTML='<div class="c"></div>'.repeat(N*N);
+const cells=[...$('grid').children];
+const STAR='<svg class="st" viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5L7 14.3l-5.2-5 7.1-.9z" fill="#ff3d2e" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+const piece=(p,s)=>{const h=Math.max(...p.map(q=>q[0]))+1,w=Math.max(...p.map(q=>q[1]))+1;return `<div class="p" style="--s:${s}px;width:${w*s}px;height:${h*s}px">${p.map(([r,c,l],k)=>`<i style="left:${c*s}px;top:${r*s}px">${coin(l)}${k?'':STAR}</i>`).join('')}</div>`};
+const say=t=>$('msg').textContent=t;
+function paint(){cells.forEach((e,i)=>{e.className='c'+(buying&&view[i]>=0?' buy':'');const k=view[i];if(e.dataset.k!==''+k){e.dataset.k=k;e.innerHTML=k<0?'':coin(k)}})}
+function hud(){rail();$('score').textContent=S.score.toLocaleString();$('hi').textContent=hi.toLocaleString();$('nb').textContent=S.buy;$('buy').disabled=!S.buy||S.over;const from=S.next>250?S.next/2:0;$('buy').style.setProperty('--g',(S.score-from)/(S.next-from)*100+'%');$('nx').textContent=buying?'やめるときはもう一度':`あと${(S.next-S.score).toLocaleString()}点で+1回`;$('buy').className=buying?'on':'';$('snd').textContent=sound?'音 あり':'音 なし'}
+function tray(){$('tray').innerHTML=[0,1,2].map(i=>{const p=S.hand[i];return p?`<button data-i="${i}" class="${fits(S.g,p)?'':'no'}" aria-label="ピース${i+1}、${p.map(q=>NAME[q[2]]).join('と')}。押すと★が移る">${piece(p,innerHeight<780?28:34)}</button>`:'<button disabled aria-label="空き"></button>'}).join('')}
+function all(){view=[...S.g];paint();hud();tray();$('over').hidden=!S.over;$('end').textContent=S.score.toLocaleString()+'点';$('big').textContent=(TITLE[S.best]?TITLE[S.best]+'！ ':'')+'最高額 '+NAME[S.best];$('gave').textContent=S.gave?`ぼきんした額 ${S.gave.toLocaleString()}円`:''}
+function tone(f,t=0,d=.16,v=.12){if(!sound)return;try{ac??=new AudioContext;if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime+t;o.type='triangle';o.frequency.value=f;a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(a).connect(ac.destination);o.start(n);o.stop(n+d)}catch{}}
+function fly(i,t){const e=document.createElement('div');e.className='fly num';e.textContent=t;const c=cells[i],w=$('box').clientWidth;e.style.left=Math.min(w-85,Math.max(85,c.offsetLeft+c.offsetWidth/2))+'px';e.style.top=c.offsetTop+'px';$('box').append(e);setTimeout(()=>e.remove(),1000)}
+
+async function settle(steps,top){
+ for(const s of steps){
+  await wait(110);
+  for(const x of s.cells)if(x!==s.target){const a=cells[x],b=cells[s.target];a.style.setProperty('--x',b.offsetLeft-a.offsetLeft+'px');a.style.setProperty('--y',b.offsetTop-a.offsetTop+'px');a.classList.add('go')}
+  await wait(210);
+  s.cells.forEach(x=>view[x]=-1);view[s.target]=s.to;paint();cells[s.target].classList.add('pop');
+  fly(s.target,s.to>top&&TITLE[s.to]?TITLE[s.to]+'！':s.done?'大金！':s.chain>1?s.chain+'れんさ！':NAME[s.to]+'！');
+  top=Math.max(top,s.to);
+  const f=520*2**(Math.min(s.chain+s.to,14)/6);tone(f);tone(f*1.5,.07,.25);
+  await wait(330);if(s.done){view[s.target]=-1;paint()}
+ }}
+async function put(i,at){
+ const p=S.hand[i];busy=true;
+ at.forEach((x,k)=>S.g[x]=p[k][2]);view=[...S.g];S.hand[i]=null;S.moves++;
+ const steps=resolve(S.g,at),oldBest=S.best;
+ for(const s of steps){S.score+=s.gain;S.best=Math.max(S.best,s.to)}
+ let got=0;while(S.score>=S.next){S.buy++;got++;S.next*=2}
+ hi=Math.max(hi,S.score);
+ if(S.hand.every(h=>!h))S.hand=deal(S.g,S.best);
+ const stuck=!S.hand.some(h=>h&&fits(S.g,h));S.over=stuck&&!S.buy;pay();save();
+ paint();tray();tone(240,0,.09);
+ await settle(steps,oldBest);busy=false;all();
+ if(S.over)return say('「もう一回」で新しく始められるよ');
+ if(stuck)say('置けない！「ぼきん」でまとめて空けよう');
+ else if(S.best>=GOAL&&oldBest<GOAL)say('大お年玉！ かくし目標が出てきた…');
+ else if(got)say(`ぼきんが${got}回増えた！`);
+ else if(S.best>oldBest&&TITLE[S.best])say(`${NAME[S.best]}で${TITLE[S.best]}！`);
+ else if(S.best>oldBest)say(`はじめて${NAME[S.best]}ができた！`);
+ else if(steps.length>1)say(`${steps.length}れんさ！ 点数も${steps.length}倍`);
+ else if(S.moves<4)say('ピースを軽く押すと★が移るよ');
+ else say(S.best<8?`${NAME[S.best]}を${NEED[S.best]}枚つなげると${NAME[S.best+1]}`:'もっともっと増やそう');
+}
+
+// ドラッグ操作
+const clear=()=>{cells.forEach(e=>e.classList.remove('ok','up','gone'));document.querySelectorAll('.pre,.chip,#ghost .gone').forEach(e=>e.closest('#ghost')?e.classList.remove('gone'):e.remove())};
+// 離す前に、この1手で変わるマスを全部見せる。最後に残るお金を返す
+function foresee(st,at){
+ const made=new Map,box=$('box'),coins=$('ghost').querySelectorAll('i');
+ for(const s of st){for(const x of s.cells){cells[x].classList.add('up','gone');const k=at.indexOf(x);if(k>=0)coins[k].classList.add('gone');if(x!==s.target&&made.has(x))made.get(x).dead=true}
+  const m=made.get(s.target)??{t:[]};m.t.push(s.to);m.dead=false;made.set(s.target,m)}
+ for(const [i,m] of made){const c=cells[i],e=document.createElement('div');e.className='pre'+(m.dead?' dead':'');e.innerHTML=coin(m.t.at(-1));e.style.cssText=`left:${c.offsetLeft}px;top:${c.offsetTop}px;width:${c.offsetWidth}px`;box.append(e);
+  if(m.t.length>1){const h=document.createElement('div');h.className='chip';h.textContent=m.t.map(l=>l===8?'1万':VAL[l]).join('→');box.append(h);const w=h.offsetWidth/2+4;h.style.left=Math.min(box.clientWidth-w,Math.max(w,c.offsetLeft+c.offsetWidth/2))+'px';h.style.top=(i<N?c.offsetTop+c.offsetHeight+3:c.offsetTop-24)+'px'}}
+ return[...made.values()].filter(m=>!m.dead).map(m=>m.t.at(-1))}
+function aim(e){
+ const b=cells[0].getBoundingClientRect(),s=cells[1].getBoundingClientRect().left-b.left,p=drag.p;
+ const h=Math.max(...p.map(q=>q[0]))+1,w=Math.max(...p.map(q=>q[1]))+1;
+ const x=e.clientX-w*s/2,y=e.clientY-h*s/2-(e.pointerType==='touch'?s*.6+h*s/2:0);
+ const G=$('ghost');if(G.hidden){G.innerHTML=piece(p,s);G.hidden=false}
+ G.style.transform=`translate(${x}px,${y}px)`;
+ clear();const at=cellsAt(S.g,p,Math.round((y-b.top)/s),Math.round((x-b.left)/s));drag.at=at;
+ if(at){at.forEach(i=>cells[i].classList.add('ok'));const g=[...S.g];at.forEach((i,k)=>g[i]=p[k][2]);const st=resolve(g,at);
+  if(st.length){const end=foresee(st,at);say(`離すと両替 → ${end.map(l=>NAME[l]).join('と')}${st.length>1?`（${st.length}れんさ）`:''}`)}
+  else{const n=[...S.g];at.forEach((i,k)=>n[i]=p[k][2]);const l=p[0][2],c=group(n,at[0]).length;say(`${NAME[l]}があと${NEED[l]-c}枚で両替`)}}
+}
+function end(){clear();$('ghost').hidden=true;$('ghost').innerHTML='';document.querySelector('.held')?.classList.remove('held');[...$('rail').children].forEach(d=>d.className='');drag=null}
+$('tray').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-i]');if(!b||busy||S.over||drag||e.button)return;
+ if(buying){buying=false;paint();hud()}
+ const i=+b.dataset.i;drag={i,p:S.hand[i],b,id:e.pointerId,x:e.clientX,y:e.clientY,on:false,at:null};b.setPointerCapture(e.pointerId);
+ drag.p.forEach(q=>$('rail').children[q[2]].className='on')});
+$('tray').addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.on&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<9)return;if(!drag.on){drag.on=true;drag.b.classList.add('held')}aim(e)});
+$('tray').addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;end();if(d.on){if(d.at)put(d.i,d.at);else say('空いているマスに置いてね')}else{spin(d.i)}});
+$('tray').addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)end()});
+$('tray').addEventListener('keydown',e=>{const b=e.target.closest('[data-i]');if(b&&!busy&&!S.over&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const i=+b.dataset.i;spin(i);$('tray').children[i].focus()}});
+function spin(i){const one=S.hand[i].length<2;S.hand[i]=moveStar(S.hand[i]);tone(one?200:330,0,.06,.07);tray();save();say(one?'1枚だけのピースは★も動かないよ':S.moves?'両替したお金は★のところに出るよ':'次は、盤の1円玉のとなりへ動かしてみよう')}
+
+$('buy').onclick=()=>{if(busy||S.over||!S.buy)return;buying=!buying;paint();hud();say(buying?'1枚選ぶと、同じお金が全部消えるよ':'ぼきんをやめたよ')};
+$('grid').onclick=async e=>{const i=cells.indexOf(e.target.closest('.c'));if(!buying||i<0||S.g[i]<0||busy)return;
+ const l=S.g[i],all1=S.g.flatMap((x,k)=>x===l?[k]:[]);busy=true;buying=false;S.buy--;if((S.gives=(S.gives||0)+1)<4)post('mikan',1);S.gave+=VAL[l]*all1.length;all1.forEach(k=>S.g[k]=-1);
+ S.over=!S.buy&&!S.hand.some(h=>h&&fits(S.g,h));save();paint();hud();
+ const t=$('buy').getBoundingClientRect();
+ all1.forEach((k,n)=>{const c=cells[k],b=c.getBoundingClientRect();c.style.setProperty('--x',t.left+t.width/2-b.left-b.width/2+'px');c.style.setProperty('--y',t.top+t.height/2-b.top-b.height/2+'px');c.classList.add('give');tone(700+n*50,.25+n*.05,.12,.08)});
+ await wait(480);busy=false;all();say(`${NAME[l]}${all1.length}枚、合計${(VAL[l]*all1.length).toLocaleString()}円をぼきんした！`)};
+$('snd').onclick=()=>{sound=!sound;hud();save();tone(520)};
+const reset=()=>{if(busy)return;S=fresh();buying=false;all();save();say('左のピースを軽く押すと、★が下に移るよ')};
+let armed=0;
+$('new').onclick=()=>{if(!S.moves||armed){clearTimeout(armed);armed=0;$('new').textContent='最初から';return reset()}$('new').textContent='本当に？';armed=setTimeout(()=>{armed=0;$('new').textContent='最初から'},2500)};
+$('again').onclick=reset;
+
+function start(d){if(S)return;let o=d?.S?.v===3?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))??{...JSON.parse(localStorage.getItem('ryogae-v2')),S:null}}catch{}
+ S=o?.S??fresh();if(S.next===500&&S.score<250)S.next=250;hi=o?.hi??0;sound=o?.sound??true;all();if(S.moves)say('続きから遊べるよ')}
+start({});if(parent!==window)parent.postMessage({tamago:1,ready:1},'*'); // 保存した記録からすぐ始める
+}</script></body></html>
