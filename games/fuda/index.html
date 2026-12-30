@@ -20,20 +20,22 @@ button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:14px}nav .on{background:#fff3da;color:#3f2a0c}
 #put{background:var(--red);font-size:19px;min-height:52px}
 .sheet{position:absolute;inset:0;border-radius:18px;background:#fff6e3f7;color:#38240a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:14px;overflow:auto}.sheet[hidden]{display:none}
-#win{inset:auto 0 0 0;padding:16px 14px 18px;border-radius:22px 22px 18px 18px}#win h2{font-size:27px;color:var(--red)}#stars{font-size:15px;display:grid;gap:3px;text-align:left}#stars b{color:#e0a010;font-size:20px;margin-right:6px}#stars .off{opacity:.4}#stars .off b{color:#998}
+#win{inset:auto 0 0 0;padding:16px 14px 18px;border-radius:22px 22px 18px 18px}#win h2{font-size:27px;color:var(--red)}#stars{font-size:15px;display:grid;gap:3px;text-align:left}#stars b{color:#e0a010;font-size:20px;margin-right:6px}#stars .rk b{color:inherit;font-size:14px;margin:0}#stars .off{opacity:.4}#stars .off b{color:#998}
 .row{display:flex;gap:8px;justify-content:center}.row button{padding:0 22px}.row .main{background:var(--red)}
 #menu{justify-content:flex-start}#menu h2{font-size:22px}#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;width:100%}#grid button{background:#f0d9a6;color:#38240a;min-height:54px;line-height:1.15;font-size:17px;padding:2px}#grid button small{display:block;color:#c98a00;font-size:12px;letter-spacing:-1px;height:15px}#grid .now{box-shadow:inset 0 0 0 3px var(--red)}
-#free{background:var(--red);width:100%}
+#ta{background:var(--red);width:100%;font-size:18px}#free{background:#e0a43a;color:#38240a;width:100%}#ta,#free{flex:none}
 </style></head><body><div id="app">
-<header><h1>お札折り職人</h1><button id="list">★<span id="total">0</span>　問題をえらぶ</button></header>
+<header><h1>お札折り職人</h1><button id="list"><span id="lt"></span></button></header>
 <div id="stage"><canvas id="cv" role="img" aria-label="お札を引っぱって折る作業台"></canvas>
 <div class="sheet" id="win" hidden><h2 class="num" id="wt"></h2><div id="stars"></div><div class="row"><button id="retry">もう一回</button><button class="main" id="next">次のふくろへ</button></div></div>
-<div class="sheet" id="menu" hidden><h2 class="num">問題をえらぶ</h2><button id="free">おまかせ（次々ちがう問題）</button><div id="grid"></div><button id="close" style="padding:0 26px">とじる</button></div></div>
+<div class="sheet" id="menu" hidden><h2 class="num">問題をえらぶ</h2><button id="ta">5問タイムアタック</button><button id="free">おまかせ（次々ちがう問題）</button><div id="grid"></div><button id="close" style="padding:0 26px">とじる</button></div></div>
 <nav><button id="undo">もどす</button><button id="over">重ねる</button><button id="hint">ヒント</button><button id="snd">音 あり</button></nav>
 <button id="put">ふくろに入れる</button></div>
-<script src="core.js"></script><script src="levels.js"></script>
+<script src="../rank.js"></script><script src="core.js"></script><script src="levels.js"></script>
 <script>{
 const post=(k,n)=>{if(n>0&&parent!==window)parent.postMessage({tamago:1,k,n},'*')}; // 育成画面へおやつを送る
+// 「遊んだ」までの目もりを育成画面に送る。d=遊んだか、p=次の目もりまで(0〜1)、t=ひとこと
+let qs='';const tellq=(d,p,t)=>{const m={tamago:1,q:{d,p:Math.round(p*100)/100,t}},s=JSON.stringify(m);if(s!==qs&&parent!==window){qs=s;parent.postMessage(m,'*')}};
 const $=i=>document.getElementById(i),cv=$('cv'),c=cv.getContext('2d'),KEY='fuda-v1',VW=430,U=50;
 let lv=0,free=null,goal,par,sol,hist,best={},sound=true,ac,T=0,last=0,VH=560,drag=null,pv=null,ov=false,hand=null,cam={x:3,y:1.5},shake=0,msg=null,win=null,chick=0,tried=0;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({best,lv,sound}))}catch{}};
@@ -113,8 +115,14 @@ function draw(){
 // ---- 進行 ----
 const tell=(m,d=1.8)=>msg={m,d,t:0};
 function handFor(ln){const [d,k,sd]=ln;let a=null,m=-1;for(const q of now().set){const [x,y]=unK(q).map(v=>v/6),v=(val(d,x,y)-k)*sd;if(v>m+1e-6||Math.abs(v-m)<1e-6&&Math.abs(y-1.5)+Math.abs(x-3)*.1<a.w){m=v;a={x,y,w:Math.abs(y-1.5)+Math.abs(x-3)*.1}}}return{a:[a.x,a.y],b:refl(d,k,a.x,a.y)}}
-function refresh(){laid=lay(now().set,goal);laid.e=outline(laid.set);$('undo').disabled=hist.length<2;$('over').className=ov?'on':'';$('snd').textContent=sound?'音 あり':'音 なし';$('total').textContent=Object.values(best).reduce((a,b)=>a+b,0)}
-function load(i,f){free=f||null;if(!f)lv=i;sol=parse(f?f.p:STAGES[lv][1]);par=sol.length;goal=sol.reduce((s,q)=>foldSet(s,...q),sheet());edge=outline(goal);hist=[base()];pv=null;win=null;msg=null;tried=0;hand=!f&&lv===0&&!best[0]?handFor(sol[0]):null;ov=!f&&lv<4&&lv>0&&!best[lv];cam={x:3,y:1.5};$('win').hidden=$('menu').hidden=true;refresh();save();
+function refresh(){laid=lay(now().set,goal);laid.e=outline(laid.set);$('undo').disabled=hist.length<2;$('over').className=ov?'on':'';$('snd').textContent=sound?'音 あり':'音 なし';label()}
+// タイムアタック：むずかしさをそろえた5問。ふくろに入れるたびに次へ進む。ヒントは20秒プラス
+let ta=null;const label=()=>$('lt').textContent=ta?`${Math.min(5,ta.i+1)}/5問　${(ta.ms/1000).toFixed(1)}秒`:`★${Object.values(best).reduce((a,b)=>a+b,0)}　問題をえらぶ`;
+const taNext=()=>{const N=[2,2,3,3,4][ta.i],L=BANK.map((p,i)=>[p,i]).filter(([p,i])=>p.split(' ').length===N&&!ta.used.includes(i)),[p,i]=L[Math.floor(Math.random()*L.length)];ta.used.push(i);const t=ta;load(lv,{i,p});ta=t;label()};
+const taStart=()=>{ta={i:0,ms:0,used:[]};taNext();tell('5問をはやくとこう！ ヒントは20秒プラス',2.6)};
+function taEnd(){const s=Math.max(.1,Math.round(ta.ms/100)/10),at=Rank.add('fuda',s);$('wt').textContent=s.toFixed(1)+'秒！';$('stars').innerHTML=Rank.html('fuda',at,5);$('retry').textContent='もう一回';$('next').textContent='おわる';$('win').hidden=false}
+
+function load(i,f){ta=null;free=f||null;if(!f)lv=i;sol=parse(f?f.p:STAGES[lv][1]);par=sol.length;goal=sol.reduce((s,q)=>foldSet(s,...q),sheet());edge=outline(goal);hist=[base()];pv=null;win=null;msg=null;tried=0;hand=!f&&lv===0&&!best[0]?handFor(sol[0]):null;ov=!f&&lv<4&&lv>0&&!best[lv];cam={x:3,y:1.5};$('win').hidden=$('menu').hidden=true;refresh();save();
  if(!f)tell(['お札を引っぱって折ってみよう','袋より大きいと入らないよ','ななめにも折れるよ','「重ねる」で大きさをくらべよう'][lv]||'',3.2)}
 function commit(){const s=pv.st;hist.push(s);pv.done=true;hand=null;rustle();tone(300+hist.length*50,0,.06,.05);refresh();if(laid.ok)tell(laid.exact?'ぴったりの形になった！':'これなら入りそう！',1.6);else if(hist.length-1>=par+2)tell('もう折れない！「もどす」でやり直そう',2.4)}
 const at=e=>{const r=cv.getBoundingClientRect(),k=VW/r.width;return world((e.clientX-r.left)*k,(e.clientY-r.top)*k)};
@@ -127,17 +135,20 @@ for(const k of['pointerup','pointercancel'])cv.addEventListener(k,up);
 $('undo').onclick=()=>{if(win||hist.length<2)return;hist.pop();pv=null;tone(260,0,.08);refresh()};
 $('over').onclick=()=>{ov=!ov;refresh()};
 $('snd').onclick=()=>{sound=!sound;refresh();save();tone(520)};
-$('hint').onclick=()=>{if(win)return;const n=hist.length-1,same=n<sol.length&&hist.slice(1).every((h,i)=>h.ln.join()===sol[i].join());pv=null;if(!same){hist=[base()];refresh();tell('最初にもどして、1手目を見せるね',2.2)}else tell('この向きに折ってみて',2);cam={x:3,y:1.5};hand=handFor(sol[hist.length-1])};
+// ヒントは1回見ると10秒休み。タイムアタックでは20秒プラス
+let cool=0;const REST=10;const rest=()=>{const t=cool>0?`ヒント ${Math.ceil(cool)}`:'ヒント';if($('hint').textContent!==t){$('hint').textContent=t;$('hint').disabled=cool>0}};
+$('hint').onclick=()=>{if(win||cool>0)return;cool=REST;rest();const plus=ta?'（＋20秒）':'';if(ta){ta.ms+=20000;label()}const n=hist.length-1,same=n<sol.length&&hist.slice(1).every((h,i)=>h.ln.join()===sol[i].join());pv=null;if(!same){hist=[base()];refresh();tell('最初にもどして、1手目を見せるね'+plus,2.4)}else tell('この向きに折ってみて'+plus,2.2);cam={x:3,y:1.5};hand=handFor(sol[hist.length-1])};
 $('put').onclick=()=>{if(win||drag)return;const s=now(),f=fit(s.set,goal);if(!f){tried++;shake=1;tone(190,0,.2,.1,'sawtooth',110);tell(hist.length<2?'まだ折っていないよ！':tried>2?'「重ねる」で、はみ出す所が見えるよ':'はみ出して入らない！');return}
- pv=null;const n=hist.length-1,st=1+(n<=par)+f.exact;win={t:0,exact:f.exact};chick=1.6;post('youkan',free?st:Math.max(0,st-(best[lv]||0)));if(!free)best[lv]=Math.max(best[lv]||0,st);save();refresh();[523,659,784,1047].forEach((q,i)=>tone(q,.45+i*.08,.22));
+ pv=null;const n=hist.length-1,st=1+(n<=par)+f.exact;win={t:0,exact:f.exact};chick=1.6;post('youkan',ta?1:free?st:Math.max(1,st-(best[lv]||0)));tellq(true,1,'★をふやすと、もっと');if(!free)best[lv]=Math.max(best[lv]||0,st);save();refresh();[523,659,784,1047].forEach((q,i)=>tone(q,.45+i*.08,.22));
+ if(ta){ta.i++;const t=ta;setTimeout(()=>{if(ta!==t)return;ta.i<5?taNext():taEnd()},ta.i<5?900:1300);return}
  $('wt').textContent=st===3?'名人のわざ！':st===2?'いい仕事！':'おみごと！';$('stars').innerHTML=[['ふくろに入った',1],[`いちばん少ない${par}回で折れた`,n<=par],['すき間なく ぴったり',f.exact]].map(([a,b])=>`<div class="${b?'':'off'}"><b>★</b>${a}</div>`).join('');$('next').textContent=!free&&lv===STAGES.length-1?'おまかせへ':'次のふくろへ';setTimeout(()=>{if(win)$('win').hidden=false},1050)};
-$('retry').onclick=()=>free?load(lv,free):load(lv);
+$('retry').onclick=()=>ta?taStart():free?load(lv,free):load(lv);
 const random=()=>{const i=Math.floor(Math.random()*BANK.length);load(lv,{i,p:BANK[i]})};
-$('next').onclick=()=>free||lv===STAGES.length-1?random():load(lv+1);
-$('free').onclick=random;$('close').onclick=()=>$('menu').hidden=true;
-$('list').onclick=()=>{$('grid').replaceChildren(...STAGES.map((s,i)=>{const b=document.createElement('button');b.innerHTML=`${i+1}<small>${'★'.repeat(best[i]||0)}</small>`;b.setAttribute('aria-label',`${i+1} ${s[0]} 星${best[i]||0}`);if(i===lv&&!free)b.className='now';b.onclick=()=>load(i);return b}));$('menu').hidden=false};
-function frame(n){const dt=Math.min(.05,(n-last)/1000||0);last=n;T+=dt;shake=Math.max(0,shake-dt*2.4);chick-=dt;if(pv){pv.a=Math.min(1,pv.a+dt*6);if(pv.done&&pv.a>=1)pv=null}if(msg&&(msg.t+=dt)>msg.d)msg=null;if(win)win.t+=dt;
+$('next').onclick=()=>ta?(ta=null,load(lv)):free||lv===STAGES.length-1?random():load(lv+1);
+$('free').onclick=random;$('ta').onclick=taStart;$('close').onclick=()=>$('menu').hidden=true;
+$('list').onclick=()=>{if(ta&&ta.i>=5)return;if(ta){load(lv)}$('grid').replaceChildren(...STAGES.map((s,i)=>{const b=document.createElement('button');b.innerHTML=`${i+1}<small>${'★'.repeat(best[i]||0)}</small>`;b.setAttribute('aria-label',`${i+1} ${s[0]} 星${best[i]||0}`);if(i===lv&&!free)b.className='now';b.onclick=()=>load(i);return b}));$('menu').hidden=false};
+function frame(n){const dt=Math.min(.05,(n-last)/1000||0);if(ta&&!win){ta.ms+=Math.min(1000,n-last);label()}if(cool>0){cool-=(n-last)/1000||0;rest()}last=n;T+=dt;shake=Math.max(0,shake-dt*2.4);chick-=dt;if(pv){pv.a=Math.min(1,pv.a+dt*6);if(pv.done&&pv.a>=1)pv=null}if(msg&&(msg.t+=dt)>msg.d)msg=null;if(win)win.t+=dt;
  if(!drag){const b=box(now().set),q=1-Math.exp(-dt*7);cam.x+=((b[0]+b[2])/2-cam.x)*q;cam.y+=((b[1]+b[3])/2-cam.y)*q}draw();requestAnimationFrame(frame)}
 function start(d){if(hist)return;let o=d&&'best'in d?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}best=o?.best??{};sound=o?.sound??true;bills();load(Math.min(o?.lv??0,STAGES.length-1));document.fonts?.ready.then(bills);requestAnimationFrame(frame)}
-start({});if(parent!==window)parent.postMessage({tamago:1,ready:1},'*'); // 保存した記録からすぐ始める
+start({});tellq(false,0,'あと1問とく');if(parent!==window)parent.postMessage({tamago:1,ready:1},'*'); // 保存した記録からすぐ始める
 }</script></body></html>
